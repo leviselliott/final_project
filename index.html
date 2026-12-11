@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Minecraft Resource Calculator</title>
+<style>
+:root{--page:#e9e3d1;--panel:#f7f4e9;--ink:#292929;--muted:#6d685d;--green:#398b2c;--green2:#286b20;--line:#333;--shadow:#777}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:Arial,Helvetica,sans-serif;padding:24px 18px 48px}
+main{max-width:900px;margin:0 auto}
+header{margin:0 0 20px}
+h1,h2,.step-title{font-family:"Courier New",monospace;font-weight:900;letter-spacing:.3px}
+h1{font-size:clamp(25px,4vw,36px);margin:0 0 8px}
+.subtitle{color:var(--muted);margin:0 0 20px}
+.panel{background:var(--panel);border:2px solid var(--line);box-shadow:4px 5px 0 var(--shadow);padding:16px;margin:18px 0 24px}
+.step-title{font-size:19px;margin:0 0 13px}
+.controls{display:grid;grid-template-columns:minmax(0,1fr) 96px auto;gap:8px}
+select,input,button{font:inherit;border:2px solid #333;background:#fff;padding:10px 11px;min-height:42px}
+select{min-width:0}
+input[type=number]{width:100%;min-width:0}
+button{cursor:pointer;box-shadow:2px 3px 0 #777}
+button:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #777}
+.add{background:var(--green);color:white;font-weight:bold;border-color:#245e1c;padding:8px 18px}
+.add:hover{background:var(--green2)}
+.craft-row{display:grid;grid-template-columns:minmax(0,1fr) 96px 42px;gap:8px;align-items:center;margin:9px 0}
+.craft-name{border:2px solid #333;padding:11px 9px;background:#fff;min-height:48px;display:flex;align-items:center}
+.remove{color:#b3261e;font-size:22px;font-weight:bold;padding:4px;background:white}
+.clear{margin-top:4px;padding:9px 16px}
+.materials{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.material{display:flex;align-items:center;gap:9px;border:2px solid #333;background:#fff;padding:9px;min-height:46px}
+.swatch{width:23px;height:23px;border:1px solid #333;flex:none}
+.material strong{font-size:17px}
+h3{font-size:15px;margin:23px 0 9px}
+ol{padding-left:21px;margin:0}
+li{margin:7px 0;line-height:1.35}
+.leftovers{line-height:1.7;margin:0}
+.empty{color:var(--muted);font-style:italic;margin:8px 0}
+.note{font-size:12px;color:var(--muted);margin-top:12px}
+@media(max-width:540px){body{padding:16px 12px}.panel{padding:12px}.controls{grid-template-columns:minmax(0,1fr) 76px}.controls .add{grid-column:1/-1}.craft-row{grid-template-columns:minmax(0,1fr) 74px 40px}.step-title{font-size:17px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>⛏ Resource Calculator</h1>
+<p class="subtitle">Pick what you want to craft and see every raw material you need to gather.</p>
+</header>
+
+<section class="panel">
+<h2 class="step-title">1. Choose an item</h2>
+<div class="controls">
+<select id="itemSelect" aria-label="Choose an item"></select>
+<input id="itemQty" type="number" min="1" max="9999" value="1" aria-label="Quantity">
+<button class="add" id="addBtn">Add</button>
+</div>
+</section>
+
+<section class="panel">
+<h2 class="step-title">2. Your craft list</h2>
+<div id="craftList"></div>
+<button class="clear" id="clearBtn">Clear all</button>
+</section>
+
+<section class="panel">
+<h2 class="step-title">3. Materials needed</h2>
+<div id="materials" class="materials"></div>
+<div id="stepsWrap">
+<h3>Crafting steps</h3>
+<ol id="steps"></ol>
+<h3>Leftovers</h3>
+<p id="leftovers" class="leftovers"></p>
+</div>
+<p id="emptyMaterials" class="empty" hidden>Add an item to your craft list to calculate its materials.</p>
+</section>
+<p class="note">Minecraft Java Edition recipes. Quantities are calculated from crafting batches; smelting fuel is not included.</p>
+</main>
+<script>
+const recipes = {
+"Oak Planks":{out:4,ingredients:{"Oak Log":1}},
+"Spruce Planks":{out:4,ingredients:{"Spruce Log":1}},
+"Birch Planks":{out:4,ingredients:{"Birch Log":1}},
+"Jungle Planks":{out:4,ingredients:{"Jungle Log":1}},
+"Acacia Planks":{out:4,ingredients:{"Acacia Log":1}},
+"Dark Oak Planks":{out:4,ingredients:{"Dark Oak Log":1}},
+"Mangrove Planks":{out:4,ingredients:{"Mangrove Log":1}},
+"Cherry Planks":{out:4,ingredients:{"Cherry Log":1}},
+"Bamboo Planks":{out:2,ingredients:{"Bamboo":1}},
+"Stick":{out:4,ingredients:{"Oak Planks":2}},
+"Crafting Table":{out:1,ingredients:{"Oak Planks":4}},
+"Chest":{out:1,ingredients:{"Oak Planks":8}},
+"Furnace":{out:1,ingredients:{"Cobblestone":8}},
+"Sticks":{out:4,ingredients:{"Oak Planks":2}},
+"Torch":{out:4,ingredients:{"Coal":1,"Stick":1}},
+"Lantern":{out:1,ingredients:{"Iron Nugget":8,"Torch":1}},
+"Oak Door":{out:3,ingredients:{"Oak Planks":6}},
+"Oak Trapdoor":{out:2,ingredients:{"Oak Planks":6}},
+"Oak Slab":{out:6,ingredients:{"Oak Planks":3}},
+"Oak Stairs":{out:4,ingredients:{"Oak Planks":6}},
+"Oak Fence":{out:3,ingredients:{"Oak Planks":4,"Stick":2}},
+"Oak Fence Gate":{out:1,ingredients:{"Oak Planks":2,"Stick":4}},
+"Oak Boat":{out:1,ingredients:{"Oak Planks":5}},
+"Oak Sign":{out:3,ingredients:{"Oak Planks":6,"Stick":1}},
+"Paper":{out:3,ingredients:{"Sugar Cane":3}},
+"Book":{out:1,ingredients:{"Paper":3,"Leather":1}},
+"Bookshelf":{out:1,ingredients:{"Oak Planks":6,"Book":3}},
+"Enchanting Table":{out:1,ingredients:{"Book":1,"Diamond":2,"Obsidian":4}},
+"Anvil":{out:1,ingredients:{"Iron Block":3,"Iron Ingot":4}},
+"Iron Block":{out:1,ingredients:{"Iron Ingot":9}},
+"Gold Block":{out:1,ingredients:{"Gold Ingot":9}},
+"Diamond Block":{out:1,ingredients:{"Diamond":9}},
+"Iron Ingot":{out:1,ingredients:{"Raw Iron":1},smelt:true},
+"Gold Ingot":{out:1,ingredients:{"Raw Gold":1},smelt:true},
+"Copper Ingot":{out:1,ingredients:{"Raw Copper":1},smelt:true},
+"Iron Nugget":{out:9,ingredients:{"Iron Ingot":1}},
+"Gold Nugget":{out:9,ingredients:{"Gold Ingot":1}},
+"Iron Pickaxe":{out:1,ingredients:{"Iron Ingot":3,"Stick":2}},
+"Iron Axe":{out:1,ingredients:{"Iron Ingot":3,"Stick":2}},
+"Iron Shovel":{out:1,ingredients:{"Iron Ingot":1,"Stick":2}},
+"Iron Hoe":{out:1,ingredients:{"Iron Ingot":2,"Stick":2}},
+"Iron Sword":{out:1,ingredients:{"Iron Ingot":2,"Stick":1}},
+"Diamond Pickaxe":{out:1,ingredients:{"Diamond":3,"Stick":2}},
+"Diamond Axe":{out:1,ingredients:{"Diamond":3,"Stick":2}},
+"Diamond Shovel":{out:1,ingredients:{"Diamond":1,"Stick":2}},
+"Diamond Hoe":{out:1,ingredients:{"Diamond":2,"Stick":2}},
+"Diamond Sword":{out:1,ingredients:{"Diamond":2,"Stick":1}},
+"Iron Helmet":{out:1,ingredients:{"Iron Ingot":5}},
+"Iron Chestplate":{out:1,ingredients:{"Iron Ingot":8}},
+"Iron Leggings":{out:1,ingredients:{"Iron Ingot":7}},
+"Iron Boots":{out:1,ingredients:{"Iron Ingot":4}},
+"Diamond Helmet":{out:1,ingredients:{"Diamond":5}},
+"Diamond Chestplate":{out:1,ingredients:{"Diamond":8}},
+"Diamond Leggings":{out:1,ingredients:{"Diamond":7}},
+"Diamond Boots":{out:1,ingredients:{"Diamond":4}},
+"Shield":{out:1,ingredients:{"Iron Ingot":1,"Oak Planks":6}},
+"Bow":{out:1,ingredients:{"Stick":3,"String":3}},
+"Arrow":{out:4,ingredients:{"Flint":1,"Stick":1,"Feather":1}},
+"Fishing Rod":{out:1,ingredients:{"Stick":3,"String":2}},
+"Bucket":{out:1,ingredients:{"Iron Ingot":3}},
+"Shears":{out:1,ingredients:{"Iron Ingot":2}},
+"Compass":{out:1,ingredients:{"Iron Ingot":4,"Redstone Dust":1}},
+"Clock":{out:1,ingredients:{"Gold Ingot":4,"Redstone Dust":1}},
+"Map":{out:1,ingredients:{"Paper":8,"Compass":1}},
+"Book and Quill":{out:1,ingredients:{"Book":1,"Feather":1,"Ink Sac":1}},
+"Redstone Torch":{out:1,ingredients:{"Redstone Dust":1,"Stick":1}},
+"Lever":{out:1,ingredients:{"Cobblestone":1,"Stick":1}},
+"Stone Button":{out:1,ingredients:{"Stone":1}},
+"Pressure Plate":{out:1,ingredients:{"Oak Planks":2}},
+"Repeater":{out:1,ingredients:{"Redstone Torch":2,"Redstone Dust":1,"Stone":3}},
+"Redstone Comparator":{out:1,ingredients:{"Redstone Torch":3,"Nether Quartz":1,"Stone":3}},
+"Piston":{out:1,ingredients:{"Oak Planks":3,"Cobblestone":4,"Iron Ingot":1,"Redstone Dust":1}},
+"Sticky Piston":{out:1,ingredients:{"Piston":1,"Slimeball":1}},
+"Dispenser":{out:1,ingredients:{"Cobblestone":7,"Bow":1,"Redstone Dust":1}},
+"Dropper":{out:1,ingredients:{"Cobblestone":7,"Redstone Dust":1}},
+"Observer":{out:1,ingredients:{"Cobblestone":6,"Redstone Dust":2,"Nether Quartz":1}},
+"Rail":{out:16,ingredients:{"Iron Ingot":6,"Stick":1}},
+"Powered Rail":{out:6,ingredients:{"Gold Ingot":6,"Stick":1,"Redstone Dust":1}},
+"Minecart":{out:1,ingredients:{"Iron Ingot":5}},
+"Minecart with Chest":{out:1,ingredients:{"Minecart":1,"Chest":1}},
+"Glass":{out:1,ingredients:{"Sand":1},smelt:true},
+"Stone":{out:1,ingredients:{"Cobblestone":1},smelt:true},
+"Brick":{out:1,ingredients:{"Clay Ball":1},smelt:true},
+"Brick Block":{out:1,ingredients:{"Brick":4}},
+"Glass Pane":{out:16,ingredients:{"Glass":6}},
+"Concrete Powder":{out:8,ingredients:{"Sand":4,"Gravel":4,"Dye":1}},
+"White Wool":{out:1,ingredients:{"String":4}},
+"Bed":{out:1,ingredients:{"White Wool":3,"Oak Planks":3}},
+"Barrel":{out:1,ingredients:{"Oak Planks":6,"Oak Slab":2}},
+"Smoker":{out:1,ingredients:{"Furnace":1,"Oak Log":4}},
+"Blast Furnace":{out:1,ingredients:{"Furnace":1,"Iron Ingot":5,"Smooth Stone":3}},
+"Smooth Stone":{out:1,ingredients:{"Stone":1},smelt:true},
+"Golden Apple":{out:1,ingredients:{"Gold Ingot":8,"Apple":1}},
+"Golden Carrot":{out:1,ingredients:{"Gold Nugget":8,"Carrot":1}},
+"Firework Rocket":{out:3,ingredients:{"Paper":1,"Gunpowder":1}}
+};
+const colors={"Raw Iron":"#d6b19d","Oak Log":"#8a693d","Coal":"#282828","Diamond":"#38c9c7","Iron Ingot":"#b9c7c9","Gold Ingot":"#e6c34e","Cobblestone":"#858585","Redstone Dust":"#bd3434","Stick":"#a77b45","Sand":"#e5d4a2","String":"#e5e5e5","Leather":"#8a5035","Obsidian":"#34244f","Raw Gold":"#d7b53c","Raw Copper":"#c77c4b","Sugar Cane":"#85b85c","Paper":"#f1eee0","Flint":"#555","Feather":"#f5f5f5","Gravel":"#999","Slimeball":"#78b95d","Nether Quartz":"#e9d5c9","Apple":"#c73535","Carrot":"#e78b36","Gunpowder":"#777"};
+const rawNames=new Set(["Raw Iron","Raw Gold","Raw Copper","Coal","Oak Log","Spruce Log","Birch Log","Jungle Log","Acacia Log","Dark Oak Log","Mangrove Log","Cherry Log","Bamboo","Cobblestone","Diamond","Obsidian","Sugar Cane","Leather","String","Feather","Flint","Redstone Dust","Nether Quartz","Sand","Gravel","Clay Ball","Dye","Stone","Slimeball","Ink Sac","Apple","Carrot","Gunpowder"]);
+const list=[];
+const select=document.querySelector("#itemSelect"), qty=document.querySelector("#itemQty");
+Object.keys(recipes).sort().forEach(n=>{let o=document.createElement("option");o.value=n;o.textContent=n;select.append(o)});
+function addItem(){const name=select.value,n=Math.max(1,Math.min(9999,parseInt(qty.value)||1));const old=list.find(x=>x.name===name);if(old)old.qty=Math.min(9999,old.qty+n);else list.push({name,qty:n});render()}
+function removeItem(i){list.splice(i,1);render()}
+function renderList(){const el=document.querySelector("#craftList");el.innerHTML="";if(!list.length){el.innerHTML='<p class="empty">Your craft list is empty.</p>';return}
+list.forEach((item,i)=>{const row=document.createElement("div");row.className="craft-row";const name=document.createElement("div");name.className="craft-name";name.textContent=item.name;const input=document.createElement("input");input.type="number";input.min="1";input.max="9999";input.value=item.qty;input.setAttribute("aria-label",item.name+" quantity");input.onchange=()=>{item.qty=Math.max(1,Math.min(9999,parseInt(input.value)||1));render()};const del=document.createElement("button");del.className="remove";del.textContent="×";del.title="Remove "+item.name;del.onclick=()=>removeItem(i);row.append(name,input,del);el.append(row)})}
+function calculate(){
+ const raw={},steps=[],left={};
+ function need(name,amount,depth=0){
+  if(depth>20){raw[name]=(raw[name]||0)+amount;return}
+  const r=recipes[name];
+  if(!r||rawNames.has(name)){raw[name]=(raw[name]||0)+amount;return}
+  const batches=Math.ceil(amount/r.out),made=batches*r.out;
+  left[name]=(left[name]||0)+(made-amount);
+  Object.entries(r.ingredients).forEach(([ingredient,count])=>need(ingredient,count*batches,depth+1));
+  if(r.smelt)steps.push({text:`Smelt ${amount} ${name.replace(/s$/,"")}`,depth});
+  else steps.push({text:`Craft ${name}: ${batches} time${batches===1?"":"s"} (makes ${made})`,depth});
+ }
+ list.forEach(x=>need(x.name,x.qty));
+ // Combine duplicate crafting steps while retaining a readable dependency order.
+ const unique=[];const seen=new Set();steps.forEach(s=>{if(!seen.has(s.text)){seen.add(s.text);unique.push(s.text)}});
+ return {raw,left,steps:unique};
+}
+function renderResults(){
+ const mat=document.querySelector("#materials"),stepsEl=document.querySelector("#steps"),leftEl=document.querySelector("#leftovers"),empty=document.querySelector("#emptyMaterials"),wrap=document.querySelector("#stepsWrap");
+ mat.innerHTML="";stepsEl.innerHTML="";leftEl.textContent="";
+ if(!list.length){empty.hidden=false;wrap.hidden=true;return}
+ empty.hidden=true;wrap.hidden=false;const result=calculate();
+ Object.entries(result.raw).sort((a,b)=>a[0].localeCompare(b[0])).forEach(([name,n])=>{const d=document.createElement("div");d.className="material";const sw=document.createElement("span");sw.className="swatch";sw.style.background=colors[name]||"#aaa";const label=document.createElement("span");label.innerHTML=`<strong>${n.toLocaleString()}</strong> ${name}`;d.append(sw,label);mat.append(d)});
+ result.steps.forEach(s=>{const li=document.createElement("li");li.textContent=s;stepsEl.append(li)});
+ const leftovers=Object.entries(result.left).filter(([,n])=>n>0).sort((a,b)=>a[0].localeCompare(b[0])).map(([n,q])=>`${q} ${n}`);
+ leftEl.textContent=leftovers.length?leftovers.join(", "):"No leftover crafted items.";
+}
+function render(){renderList();renderResults()}
+document.querySelector("#addBtn").onclick=addItem;
+document.querySelector("#clearBtn").onclick=()=>{list.length=0;render()};
+qty.addEventListener("keydown",e=>{if(e.key==="Enter")addItem()});
+render();
+</script>
+</body>
+</html>
