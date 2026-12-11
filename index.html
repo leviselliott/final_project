@@ -6,6 +6,43 @@
 <title>Minecraft Resource Calculator</title>
 <style>
 :root{--page:#e9e3d1;--panel:#f7f4e9;--ink:#292929;--muted:#6d685d;--green:#398b2c;--green2:#286b20;--line:#333;--shadow:#777}
+:root.dark {
+--page: #242424;
+--panel: #33332f;
+--ink: #f2f0e8;
+--muted: #c0bbae;
+--muted: #c0bbae;
+--green: #398b2c;
+--green2: #286b20;
+--line: #aaa;
+--shadow: #111;
+}
+
+:root.dark select,
+:root.dark input,
+:root.dark .craft-name,
+:root.dark .material,
+:root.dark button {
+ background: #454540;
+ color: #f2f0e8;
+ border-color: #aaa;
+}
+
+:root.dark .remove {
+ color: #ff8b80;
+}
+.header-row {
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ gap: 12px;
+}
+
+.theme-toggle {
+  white-space: nowrap;
+}
+
+:root{--page:#e9e3d1;--panel:#f7f4e9;--ink:#292929;--muted:#6d685d;--green:#398b2c;--green2:#286b20;--line:#333;--shadow:#777}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font-family:Arial,Helvetica,sans-serif;padding:24px 18px 48px}
 main{max-width:900px;margin:0 auto}
@@ -44,6 +81,10 @@ li{margin:7px 0;line-height:1.35}
 <main>
 <header>
 <h1>⛏ Resource Calculator</h1>
+<button id="themeBtn" class="theme-toggle" type="button">
+            🌙 Dark mode
+</button>
+</div>
 <p class="subtitle">Pick what you want to craft and see every raw material you need to gather.</p>
 </header>
 
@@ -213,6 +254,15 @@ function render(){renderList();renderResults()}
 document.querySelector("#addBtn").onclick=addItem;
 document.querySelector("#clearBtn").onclick=()=>{list.length=0;render()};
 qty.addEventListener("keydown",e=>{if(e.key==="Enter")addItem()});
+const themeBtn = document.querySelector("#themeBtn");
+themeBtn.addEventListener("click", () => {
+ const darkMode = document.documentElement.classList.toggle("dark");
+ if (darkMode) {
+  themeBtn.textContent = "☀️ Light mode";
+ } else {
+  themeBtn.textContent = "🌙 Dark mode";
+ }
+} );
 render();
 </script>
 </body>
